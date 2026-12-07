@@ -1,0 +1,26 @@
+# Jenkins on the EC2 server.
+#   cd ~/mern-todo-app/jenkins
+#   echo "DOCKER_GID=$(getent group docker | cut -d: -f3)" > .env
+#   docker compose up -d --build
+# Then expose it with the host Nginx at https://jenkins.<your-domain> (see guide).
+name: jenkins
+
+services:
+  jenkins:
+    build: .
+    image: jenkins-docker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"     # only the host Nginx can reach it; no Security Group rule needed
+    volumes:
+      - jenkins_home:/var/jenkins_home              # jobs, plugins, credentials survive restarts
+      - /var/run/docker.sock:/var/run/docker.sock   # use the host's Docker engine (root-equivalent access!)
+    group_add:
+      - "${DOCKER_GID:?Run: echo DOCKER_GID=$(getent group docker | cut -d: -f3) > .env}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"         # lets the pipeline SSH to the EC2 host itself
+    environment:
+      JAVA_OPTS: "-Xmx768m"                         # cap Jenkins memory on a small VPS
+
+volumes:
+  jenkins_home:

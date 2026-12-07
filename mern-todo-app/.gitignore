@@ -3,6 +3,11 @@
 # dependencies
 node_modules
 /backend/.env
+# docker compose variables for production (CLIENT_URL, ...)
+/.env
+# SSH / TLS private keys
+*.pem
+*.key
 /.pnp
 .pnp.js
 # testing

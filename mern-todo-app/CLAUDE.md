@@ -103,6 +103,16 @@ How the containers fit together (`docker-compose.yml`):
 - Changing `REACT_APP_API_URL` or any frontend code requires `docker compose build frontend`. Restarting the container is not enough.
 - `.dockerignore` files keep `node_modules` and `.env` out of the images. Secrets reach the backend only at runtime through `env_file`.
 
+## Stage 3: VPS + CI/CD
+
+The git repo root is the folder **above** this one, so paths in CI are prefixed with `mern-todo-app/`. Root-level files: `.github/workflows/deploy.yml`, `Jenkinsfile`, `jenkins/` (Jenkins-in-Docker for the EC2), and `.gitattributes`, which forces LF on `*.sh`, `Jenkinsfile`, `*.yml` and `*.conf`.
+
+- Server: AWS EC2 Ubuntu, Singapore. The app lives at `~/mern-todo-app/mern-todo-app`. Host Nginx terminates TLS with a Cloudflare Origin Certificate and proxies `todo-app.stephenlao.com` to `127.0.0.1:3000`. Cloudflare SSL mode is Full (strict).
+- `docker-compose.prod.yml` sets the image names to `${DOCKERHUB_USERNAME}/mern-todo-{backend,frontend}:${IMAGE_TAG:-latest}`, unpublishes the backend, and binds the frontend to `127.0.0.1:3000`. It requires a gitignored `.env` next to the compose files containing `CLIENT_URL` and `DOCKERHUB_USERNAME`.
+- CI flow (GitHub Actions and Jenkins work the same way): build both images, push `:sha-<7>` and `:latest` to Docker Hub, then SSH to the server and run `cd ~/mern-todo-app && git pull --ff-only && bash mern-todo-app/scripts/deploy.sh <tag>`. The caller does the git pull, not the script, so the script never overwrites itself while it runs. The script checks for the `.env` files, then runs compose pull, `up -d --no-build --wait`, and a curl of `/api/health`. To roll back, run `deploy.sh` with an older tag. The server never builds images.
+- GitHub secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY` (a dedicated deploy key, not the AWS key pair). Repo variable: `APP_URL`. Pull requests only build; nothing is pushed or deployed.
+- Jenkins runs as a container on the same EC2 (`jenkins/docker-compose.yml`) and uses the host Docker socket. It is bound to `127.0.0.1:8080` and exposed through host Nginx. It reaches the host for SSH deploys at `host.docker.internal`. Its credentials are `dockerhub` and `ec2-ssh`. The Jenkinsfile is written for a plain Pipeline job, not Multibranch, so do not add `when { branch ... }`.
+
 ## Architecture
 
 **API** (`backend/server.js` mounts three routers under `/api`):

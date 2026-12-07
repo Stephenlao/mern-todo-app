@@ -1,0 +1,21 @@
+# Production overrides — only what differs from docker-compose.yml.
+#
+# Images are built by CI (GitHub Actions / Jenkins), pushed to Docker Hub,
+# and only PULLED on the server (see scripts/deploy.sh).
+#
+# Requires a file named ".env" next to this file on the server (gitignored):
+#   CLIENT_URL=https://todo-app.stephenlao.com
+#   DOCKERHUB_USERNAME=<your Docker Hub username>
+# IMAGE_TAG is passed by deploy.sh (defaults to "latest").
+services:
+  backend:
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in .env}/mern-todo-backend:${IMAGE_TAG:-latest}
+    ports: !reset []          # backend is NOT published; only reachable through Nginx
+    environment:
+      CLIENT_URL: ${CLIENT_URL:?Set CLIENT_URL in .env next to docker-compose.yml}
+
+  frontend:
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME in .env}/mern-todo-frontend:${IMAGE_TAG:-latest}
+    ports: !override
+      # Bind to 127.0.0.1 only: the host Nginx (ports 80/443, domain + SSL) is the only entry point.
+      - "127.0.0.1:3000:80"

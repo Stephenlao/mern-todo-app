@@ -1,0 +1,6 @@
+# Shell scripts and Jenkinsfile must keep Linux line endings (LF), even when edited on Windows;
+# a CRLF script fails on the server with "bash: $'\r': command not found".
+*.sh        text eol=lf
+Jenkinsfile text eol=lf
+*.yml       text eol=lf
+*.conf      text eol=lf
