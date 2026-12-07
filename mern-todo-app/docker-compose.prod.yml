@@ -19,3 +19,7 @@ services:
     ports: !override
       # Bind to 127.0.0.1 only: the host Nginx (ports 80/443, domain + SSL) is the only entry point.
       - "127.0.0.1:3000:80"
+
+
+
+
